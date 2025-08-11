@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Solar System Explorer</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #0d1a2d;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            color: #ffffff;
+            overflow: hidden;
+            padding: 1rem;
+            box-sizing: border-box;
+        }
+
+        #game-container {
+            position: relative;
+            background: #1e3a8a;
+            border-radius: 2rem;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            padding: 1.5rem;
+            text-align: center;
+            width: 100%;
+            max-width: 800px;
+            box-sizing: border-box;
+            border: 4px solid #3b82f6;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: #dbeafe;
+            margin-bottom: 0.5rem;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        p {
+            font-size: 1rem;
+            color: #bfdbfe;
+            margin-bottom: 1rem;
+        }
+        
+        #game-canvas {
+            display: block;
+            background: #000000;
+            border: 2px solid #3b82f6;
+            border-radius: 1rem;
+            margin: 1rem auto;
+            cursor: pointer;
+            width: 100%;
+            max-width: 700px;
+            height: 400px;
+            touch-action: none;
+        }
+
+        @media (max-width: 768px) {
+            #game-canvas {
+                height: 300px;
+            }
+            h1 {
+                font-size: 2rem;
+            }
+            p {
+                font-size: 0.9rem;
+            }
+        }
+        
+        .game-ui {
+            margin-top: 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #dbeafe;
+            padding: 0 1rem;
+        }
+
+        #question-box {
+            font-size: 1.2rem;
+            margin-top: 1rem;
+            min-height: 50px;
+        }
+
+        #answer-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin-top: 1.5rem;
+        }
+
+        .answer-button {
+            background: #3b82f6;
+            color: #ffffff;
+            border: none;
+            padding: 0.75rem 1rem;
+            font-size: 1rem;
+            font-weight: 700;
+            border-radius: 1.5rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .answer-button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .correct {
+            background: #16a34a !important;
+        }
+
+        .incorrect {
+            background: #dc2626 !important;
+        }
+        
+        #start-button, #restart-button {
+            background: linear-gradient(to right, #60a5fa, #3b82f6);
+            color: #ffffff;
+            border: none;
+            padding: 0.75rem 2rem;
+            font-size: 1.2rem;
+            font-weight: 700;
+            border-radius: 2rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+            margin-top: 1rem;
+        }
+
+        #start-button:hover, #restart-button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        /* Game Over Modal */
+        #modal {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(14, 28, 48, 0.95);
+            border-radius: 2rem;
+            padding: 2rem;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            text-align: center;
+            max-width: 90%;
+            display: none;
+            z-index: 100;
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        #modal h2 {
+            font-size: 2.5rem;
+            color: #dbeafe;
+            margin-bottom: 1rem;
+        }
+        
+        #modal p {
+            font-size: 1.2rem;
+            color: #bfdbfe;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translate(-50%, -60%); }
+            to { opacity: 1; transform: translate(-50%, -50%); }
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <h1>Solar System Explorer</h1>
+        <p>Answer questions about the planets to become a space expert!</p>
+        <canvas id="game-canvas"></canvas>
+        <div class="game-ui">
+            <div id="score-display">Score: 0</div>
+            <div id="question-number">Question: 1/5</div>
+        </div>
+        <div id="question-box">Click "Start Game" to begin!</div>
+        <div id="answer-buttons"></div>
+        <button id="start-button">Start Game</button>
+    </div>
+
+    <!-- Game Over Modal -->
+    <div id="modal">
+        <h2 id="modal-title"></h2>
+        <p id="modal-message"></p>
+        <button id="restart-button">Play Again</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        const scoreDisplay = document.getElementById('score-display');
+        const questionNumberDisplay = document.getElementById('question-number');
+        const questionBox = document.getElementById('question-box');
+        const answerButtons = document.getElementById('answer-buttons');
+        const startButton = document.getElementById('start-button');
+        const modal = document.getElementById('modal');
+        const modalTitle = document.getElementById('modal-title');
+        const modalMessage = document.getElementById('modal-message');
+        const restartButton = document.getElementById('restart-button');
+
+        let score = 0;
+        let currentQuestionIndex = 0;
+        let gameState = 'start';
+        let stars = [];
+
+        // Quiz questions
+        const questions = [
+            {
+                question: "Which is the largest planet in our solar system?",
+                options: ["Earth", "Mars", "Jupiter", "Saturn"],
+                answer: "Jupiter"
+            },
+            {
+                question: "Which planet is known as the 'Red Planet'?",
+                options: ["Venus", "Mars", "Jupiter", "Uranus"],
+                answer: "Mars"
+            },
+            {
+                question: "Which planet has the most prominent ring system?",
+                options: ["Jupiter", "Uranus", "Neptune", "Saturn"],
+                answer: "Saturn"
+            },
+            {
+                question: "What is the smallest planet in the solar system?",
+                options: ["Mercury", "Mars", "Earth", "Venus"],
+                answer: "Mercury"
+            },
+            {
+                question: "Which planet is closest to the Sun?",
+                options: ["Earth", "Venus", "Mars", "Mercury"],
+                answer: "Mercury"
+            }
+        ];
+
+        // Starfield animation
+        function createStars() {
+            stars = [];
+            for (let i = 0; i < 200; i++) {
+                stars.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    size: Math.random() * 2,
+                    speed: Math.random() * 0.5
+                });
+            }
+        }
+
+        function drawStars() {
+            ctx.fillStyle = '#ffffff';
+            stars.forEach(star => {
+                ctx.beginPath();
+                ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        function updateStars() {
+            stars.forEach(star => {
+                star.x += star.speed;
+                if (star.x > canvas.width) {
+                    star.x = 0;
+                    star.y = Math.random() * canvas.height;
+                }
+            });
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawStars();
+            updateStars();
+            requestAnimationFrame(animate);
+        }
+
+        // Game functions
+        function showQuestion() {
+            // Clear previous buttons
+            answerButtons.innerHTML = '';
+            
+            const q = questions[currentQuestionIndex];
+            questionBox.textContent = q.question;
+            questionNumberDisplay.textContent = `Question: ${currentQuestionIndex + 1}/${questions.length}`;
+
+            q.options.forEach(option => {
+                const button = document.createElement('button');
+                button.textContent = option;
+                button.classList.add('answer-button');
+                button.addEventListener('click', () => checkAnswer(option, button));
+                answerButtons.appendChild(button);
+            });
+        }
+        
+        function checkAnswer(selectedOption, button) {
+            const correctAnswer = questions[currentQuestionIndex].answer;
+            answerButtons.querySelectorAll('.answer-button').forEach(btn => btn.disabled = true);
+
+            if (selectedOption === correctAnswer) {
+                score += 10;
+                button.classList.add('correct');
+                scoreDisplay.textContent = `Score: ${score}`;
+            } else {
+                button.classList.add('incorrect');
+                // Highlight the correct answer
+                answerButtons.querySelectorAll('.answer-button').forEach(btn => {
+                    if (btn.textContent === correctAnswer) {
+                        btn.classList.add('correct');
+                    }
+                });
+            }
+
+            // Move to the next question after a delay
+            setTimeout(() => {
+                currentQuestionIndex++;
+                if (currentQuestionIndex < questions.length) {
+                    showQuestion();
+                } else {
+                    endGame();
+                }
+            }, 1500);
+        }
+
+        function startGame() {
+            startButton.style.display = 'none';
+            gameState = 'playing';
+            score = 0;
+            currentQuestionIndex = 0;
+            scoreDisplay.textContent = `Score: ${score}`;
+            showQuestion();
+            modal.style.display = 'none';
+        }
+
+        function endGame() {
+            gameState = 'gameOver';
+            modal.style.display = 'block';
+            modalTitle.textContent = 'Quiz Complete!';
+            modalMessage.textContent = `Your final score is ${score} out of ${questions.length * 10}.`;
+        }
+
+        function restartGame() {
+            modal.style.display = 'none';
+            startGame();
+        }
+        
+        // Event listeners
+        startButton.addEventListener('click', startGame);
+        restartButton.addEventListener('click', restartGame);
+        
+        // Initialize the game
+        function resizeCanvas() {
+            const containerWidth = canvas.parentElement.offsetWidth;
+            const containerHeight = window.innerHeight - 300;
+            const size = Math.min(containerWidth, containerHeight * 1.5);
+            canvas.width = size;
+            canvas.height = size * 0.6;
+            createStars();
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        window.onload = function() {
+            resizeCanvas();
+            animate();
+        };
+
+    </script>
+</body>
+</html>
